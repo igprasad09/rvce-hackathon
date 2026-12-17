@@ -3,7 +3,7 @@ import prisma from '../config/db.js';
 import { addClient, broadcast } from '../utils/sseBroadcaster.js';
 
 const STATUS_VALUES = [
-  'CREATED', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'DELAYED', 'LOST',
+  'CREATED', 'PACKED', 'DISPATCHED', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'DELAYED', 'LOST',
 ];
 
 // Helper: fetch a shipment with its full status history

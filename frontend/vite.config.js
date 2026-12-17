@@ -14,10 +14,11 @@ export default defineConfig({
     },
   },
   server: {
+    host: true,   // bind to 0.0.0.0 — accessible from phone on same network
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        target: 'http://0.0.0.0:3000',
         changeOrigin: true,
       },
     },

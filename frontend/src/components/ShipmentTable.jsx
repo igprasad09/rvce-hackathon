@@ -1,7 +1,7 @@
 import { useAtomValue, useSetAtom } from 'jotai';
-import { ChevronRight, Package } from 'lucide-react';
+import { ChevronRight, Package, QrCode } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { shipmentsAtom, shipmentFilterAtom, selectedShipmentAtom } from '@/atoms/app.atom';
+import { shipmentsAtom, shipmentFilterAtom, selectedShipmentAtom, qrScanShipmentAtom } from '@/atoms/app.atom';
 
 function timeAgo(iso) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -14,9 +14,10 @@ function timeAgo(iso) {
 }
 
 export function ShipmentTable() {
-  const shipments  = useAtomValue(shipmentsAtom);
-  const filter     = useAtomValue(shipmentFilterAtom);
+  const shipments   = useAtomValue(shipmentsAtom);
+  const filter      = useAtomValue(shipmentFilterAtom);
   const setSelected = useSetAtom(selectedShipmentAtom);
+  const setQRTarget = useSetAtom(qrScanShipmentAtom);
 
   const filtered = shipments.filter((s) => {
     const q = filter.query.toLowerCase();
@@ -48,10 +49,12 @@ export function ShipmentTable() {
 
   return (
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-      {/* Table header info */}
       <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <span className="text-xs text-slate-500 font-medium">
           {filtered.length} of {shipments.length} shipments
+        </span>
+        <span className="text-xs text-slate-400 flex items-center gap-1">
+          <QrCode size={11} /> Click row to open · QR icon to scan
         </span>
       </div>
 
@@ -59,7 +62,7 @@ export function ShipmentTable() {
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-100">
-              {['Shipment ID', 'Paper Type', 'Qty', 'Origin', 'Destination', 'Status', 'Updated', ''].map((h) => (
+              {['Shipment ID', 'Paper Type', 'Qty', 'Origin', 'Destination', 'Status', 'Updated', 'Actions'].map((h) => (
                 <th
                   key={h}
                   className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap"
@@ -79,7 +82,7 @@ export function ShipmentTable() {
             ) : (
               filtered.map((s) => (
                 <tr
-                  key={s._id}
+                  key={s.id ?? s._id}
                   className="hover:bg-slate-50/80 cursor-pointer transition-colors group"
                   onClick={() => setSelected(s)}
                 >
@@ -99,10 +102,20 @@ export function ShipmentTable() {
                     {timeAgo(s.updatedAt)}
                   </td>
                   <td className="px-4 py-3.5">
-                    <ChevronRight
-                      size={14}
-                      className="text-slate-300 group-hover:text-slate-500 transition-colors"
-                    />
+                    <div className="flex items-center gap-2">
+                      {/* QR scan button */}
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setQRTarget(s); }}
+                        title="Scan QR code"
+                        className="p-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-600 text-slate-400 transition-colors"
+                      >
+                        <QrCode size={14} />
+                      </button>
+                      <ChevronRight
+                        size={14}
+                        className="text-slate-300 group-hover:text-slate-500 transition-colors"
+                      />
+                    </div>
                   </td>
                 </tr>
               ))

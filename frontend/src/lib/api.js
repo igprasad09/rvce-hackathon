@@ -1,9 +1,10 @@
 /**
- * Thin API client.
- * Uses relative paths so the Vite proxy (/api → localhost:3000) handles CORS.
+ * API client.
+ * - In dev: uses relative /api/v1 paths (Vite proxy forwards to localhost:3000)
+ * - In prod / host mode: uses VITE_API_URL env var so mobile can reach the backend
  */
 
-const BASE = '/api/v1';
+const BASE = import.meta.env.VITE_API_URL || '/api/v1';
 
 async function request(path, options = {}) {
   const res = await fetch(`${BASE}${path}`, {
@@ -23,10 +24,9 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  getShipments: () => request('/shipments'),
-  getShipment: (id) => request(`/shipments/${id}`),
+  getShipments:   ()     => request('/shipments'),
+  getShipment:    (id)   => request(`/shipments/${id}`),
   createShipment: (body) => request('/shipments', { method: 'POST', body: JSON.stringify(body) }),
-  updateStatus: (id, body) =>
-    request(`/shipments/${id}/status`, { method: 'PATCH', body: JSON.stringify(body) }),
-  health: () => request('/health'),
+  updateStatus:   (id, body) => request(`/shipments/${id}/status`, { method: 'PATCH', body: JSON.stringify(body) }),
+  health:         ()     => request('/health'),
 };

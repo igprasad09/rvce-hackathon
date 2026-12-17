@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import toast from 'react-hot-toast';
-import { X, MapPin, Package, Clock, ChevronRight } from 'lucide-react';
+import { X, MapPin, Package, Clock, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge, STATUS_CONFIG } from '@/components/ui/StatusBadge';
-import { selectedShipmentAtom, shipmentsAtom } from '@/atoms/app.atom';
+import { selectedShipmentAtom, shipmentsAtom, qrScanShipmentAtom } from '@/atoms/app.atom';
+import { ShipmentQRCode } from '@/components/ShipmentQRCode';
 import { api } from '@/lib/api';
 
 const STATUS_VALUES = Object.keys(STATUS_CONFIG);
@@ -12,9 +13,12 @@ const STATUS_VALUES = Object.keys(STATUS_CONFIG);
 export function ShipmentDrawer() {
   const [selected, setSelected] = useAtom(selectedShipmentAtom);
   const setShipments = useSetAtom(shipmentsAtom);
+  const setQRTarget  = useSetAtom(qrScanShipmentAtom);
+
   const [updating, setUpdating] = useState(false);
   const [newStatus, setNewStatus] = useState('');
   const [note, setNote] = useState('');
+  const [showQR, setShowQR] = useState(false);
 
   if (!selected) return null;
 
@@ -22,8 +26,8 @@ export function ShipmentDrawer() {
     if (!newStatus) { toast.error('Select a status'); return; }
     setUpdating(true);
     try {
-      const result = await api.updateStatus(selected._id, { status: newStatus, note });
-      setShipments((prev) => prev.map((s) => (s._id === result.data._id ? result.data : s)));
+      const result = await api.updateStatus(selected.id ?? selected._id, { status: newStatus, note });
+      setShipments((prev) => prev.map((s) => ((s.id ?? s._id) === (result.data.id ?? result.data._id) ? result.data : s)));
       setSelected(result.data);
       setNewStatus('');
       setNote('');
@@ -44,13 +48,11 @@ export function ShipmentDrawer() {
   return (
     <>
       {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm"
-        onClick={() => setSelected(null)}
-      />
+      <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm" onClick={() => setSelected(null)} />
 
       {/* Drawer */}
       <div className="fixed right-0 top-0 h-full w-full max-w-md z-50 bg-white shadow-2xl flex flex-col">
+
         {/* Header */}
         <div className="flex items-start justify-between p-6 border-b border-slate-100">
           <div>
@@ -64,15 +66,60 @@ export function ShipmentDrawer() {
               {selected.origin} → {selected.destination}
             </h2>
           </div>
-          <button
-            onClick={() => setSelected(null)}
-            className="p-1.5 hover:bg-slate-100 rounded-lg transition"
-          >
-            <X size={16} className="text-slate-500" />
-          </button>
+          <div className="flex items-center gap-1">
+            {/* QR scan button in drawer header */}
+            <button
+              onClick={() => { setSelected(null); setQRTarget(selected); }}
+              title="Scan QR to verify"
+              className="p-1.5 hover:bg-blue-50 hover:text-blue-600 text-slate-400 rounded-lg transition"
+            >
+              <QrCode size={16} />
+            </button>
+            <button
+              onClick={() => setSelected(null)}
+              className="p-1.5 hover:bg-slate-100 rounded-lg transition"
+            >
+              <X size={16} className="text-slate-500" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+
+          {/* QR Code section */}
+          <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <QrCode size={14} className="text-slate-500" />
+                <h3 className="text-sm font-semibold text-slate-800">Shipment QR Code</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => { setSelected(null); setQRTarget(selected); }}
+                  className="text-xs text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
+                >
+                  <QrCode size={12} /> Scan to verify
+                </button>
+                <button
+                  onClick={() => setShowQR((v) => !v)}
+                  className="text-xs text-slate-500 hover:text-slate-700"
+                >
+                  {showQR ? 'Hide' : 'Show QR'}
+                </button>
+              </div>
+            </div>
+            {showQR && (
+              <div className="flex justify-center pt-1">
+                <ShipmentQRCode shipmentId={selected.shipmentId} size={160} />
+              </div>
+            )}
+            {!showQR && (
+              <p className="text-xs text-slate-400 text-center py-1">
+                Click "Show QR" to display the code for this shipment
+              </p>
+            )}
+          </div>
+
           {/* Metadata */}
           <div className="grid grid-cols-2 gap-4">
             {[
@@ -123,12 +170,10 @@ export function ShipmentDrawer() {
           <div>
             <h3 className="text-sm font-semibold text-slate-800 mb-3">Status History</h3>
             <div className="relative pl-5">
-              {/* Vertical line */}
               <div className="absolute left-2 top-2 bottom-2 w-px bg-slate-200" />
               <div className="space-y-4">
                 {[...(selected.statusHistory || [])].reverse().map((entry, i) => (
                   <div key={i} className="relative">
-                    {/* Dot */}
                     <div className="absolute -left-3.5 top-1 w-2.5 h-2.5 rounded-full bg-white border-2 border-blue-400" />
                     <div className="bg-slate-50 rounded-xl p-3">
                       <div className="flex items-center gap-2 mb-1">

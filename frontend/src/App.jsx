@@ -1,5 +1,25 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { Sidebar } from '@/components/Sidebar';
+import { QRScannerModal } from '@/components/QRScannerModal';
 import Dashboard from '@/pages/Dashboard';
+import PickerPage from '@/pages/PickerPage';
+import DeliveryPage from '@/pages/DeliveryPage';
 
 export default function App() {
-  return <Dashboard />;
+  return (
+    <BrowserRouter>
+      <div className="flex h-screen bg-slate-50 overflow-hidden">
+        <Sidebar />
+        <main className="flex-1 flex flex-col overflow-hidden">
+          <Routes>
+            <Route path="/"         element={<Dashboard />} />
+            <Route path="/picker"   element={<PickerPage />} />
+            <Route path="/delivery" element={<DeliveryPage />} />
+          </Routes>
+        </main>
+        {/* Global scanner modal — available on every page */}
+        <QRScannerModal />
+      </div>
+    </BrowserRouter>
+  );
 }

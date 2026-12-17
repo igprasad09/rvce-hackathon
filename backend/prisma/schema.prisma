@@ -36,6 +36,8 @@ model StatusEvent {
 
 enum ShipmentStatus {
   CREATED
+  PACKED
+  DISPATCHED
   IN_TRANSIT
   OUT_FOR_DELIVERY
   DELIVERED
