@@ -15,6 +15,8 @@ import {
   Map as MapIcon,
   SlidersHorizontal,
   CheckCheck,
+  MapPin,
+  X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -656,6 +658,179 @@ function TableSkeleton({ rows = 5 }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Dispatched shipments: "Map" button + popup map                      */
+/* ------------------------------------------------------------------ */
+
+const pick = (obj, keys) => {
+  for (const k of keys) {
+    const v = k.split('.').reduce((a, p) => (a == null ? a : a[p]), obj);
+    if (v !== undefined && v !== null && v !== '') return v;
+  }
+  return undefined;
+};
+
+const asText = (v) =>
+  v == null ? '' : typeof v === 'string' ? v : v.name || v.address || v.city || '';
+
+const shipmentId = (s) => String(pick(s, ['id', 'shipmentId', 'trackingId', '_id']) ?? '—');
+const shipmentFrom = (s) => asText(pick(s, ['origin', 'from', 'source', 'pickupAddress'])) || 'Warehouse';
+const shipmentTo = (s) => asText(pick(s, ['destination', 'to', 'deliveryAddress', 'address'])) || 'Customer';
+
+// Looks for GPS coordinates in the shapes shipments commonly use.
+function getCoords(s) {
+  const lat = Number(pick(s, [
+    'currentLocation.lat', 'currentLocation.latitude', 'location.lat', 'location.latitude',
+    'lastLocation.lat', 'lastLocation.latitude', 'lat', 'latitude',
+  ]));
+  const lng = Number(pick(s, [
+    'currentLocation.lng', 'currentLocation.lon', 'currentLocation.longitude',
+    'location.lng', 'location.lon', 'location.longitude',
+    'lastLocation.lng', 'lastLocation.longitude', 'lng', 'lon', 'longitude',
+  ]));
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+  return { lat, lng };
+}
+
+const clip = (t, n = 20) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+
+function RouteMapDemo({ from, to }) {
+  const route = 'M70 240 C160 120 260 280 340 170 S500 70 530 90';
+  return (
+    <svg viewBox="0 0 600 320" className="h-full w-full" preserveAspectRatio="xMidYMid slice" role="img"
+      aria-label="Demo route map showing a dispatched shipment travelling to its destination">
+      <defs>
+        <pattern id="pp-map-grid" width="30" height="30" patternUnits="userSpaceOnUse">
+          <path d="M30 0H0V30" fill="none" stroke="#e2e8f0" strokeWidth="1" />
+        </pattern>
+      </defs>
+      <rect width="600" height="320" fill="#eef2f7" />
+      <rect width="600" height="320" fill="url(#pp-map-grid)" />
+      <rect x="40" y="36" width="120" height="64" rx="10" fill="#dcfce7" />
+      <rect x="470" y="210" width="100" height="70" rx="10" fill="#dcfce7" />
+      <path d="M360 250 q70 -34 170 8 v62 h-170z" fill="#dbeafe" />
+      <path d="M0 200 C120 180 220 260 340 200 S520 140 600 150" stroke="#ffffff" strokeWidth="14" fill="none" />
+      <path d="M120 0 C140 100 120 200 180 320" stroke="#ffffff" strokeWidth="10" fill="none" />
+      <path d="M430 0 C410 90 470 190 450 320" stroke="#ffffff" strokeWidth="10" fill="none" />
+
+      <path d={route} stroke="#4f46e5" strokeOpacity="0.22" strokeWidth="9" fill="none" strokeLinecap="round" />
+      <path className="pp-route-dash" d={route} stroke="#4f46e5" strokeWidth="3" strokeDasharray="4 8"
+        fill="none" strokeLinecap="round" />
+
+      {/* origin */}
+      <circle className="pp-pulse-ring" cx="70" cy="240" r="9" fill="none" stroke="#f59e0b" strokeWidth="2" />
+      <circle cx="70" cy="240" r="7" fill="#f59e0b" stroke="#fff" strokeWidth="3" />
+      <rect x="10" y="254" width="120" height="20" rx="10" fill="#0f172a" />
+      <text x="70" y="268" textAnchor="middle" fontSize="10" fontWeight="600" fill="#fff">{clip(from)}</text>
+
+      {/* destination */}
+      <circle className="pp-pulse-ring" cx="530" cy="90" r="9" fill="none" stroke="#10b981" strokeWidth="2" />
+      <circle cx="530" cy="90" r="7" fill="#10b981" stroke="#fff" strokeWidth="3" />
+      <rect x="470" y="104" width="120" height="20" rx="10" fill="#0f172a" />
+      <text x="530" y="118" textAnchor="middle" fontSize="10" fontWeight="600" fill="#fff">{clip(to)}</text>
+
+      {/* moving shipment */}
+      <g>
+        <circle r="14" fill="#4f46e5" opacity="0.2" />
+        <circle r="8" fill="#4f46e5" stroke="#fff" strokeWidth="3" />
+        <animateMotion dur="8s" repeatCount="indefinite" path={route} rotate="auto" />
+      </g>
+    </svg>
+  );
+}
+
+function MapModal({ shipment, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const coords = getCoords(shipment);
+  const d = 0.02;
+  const osmSrc = coords
+    ? `https://www.openstreetmap.org/export/embed.html?bbox=${coords.lng - d}%2C${coords.lat - d}%2C${coords.lng + d}%2C${coords.lat + d}&layer=mapnik&marker=${coords.lat}%2C${coords.lng}`
+    : null;
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+      onClick={onClose} role="dialog" aria-modal="true">
+      <div className="pp-reveal w-full max-w-3xl overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/25">
+            <MapPin size={16} />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">
+                {shipmentId(shipment)}
+              </span>
+              <StatusBadge status="DISPATCHED" />
+            </div>
+            <p className="mt-1 truncate text-xs text-slate-500">
+              {shipmentFrom(shipment)} <span className="text-slate-300">→</span> {shipmentTo(shipment)}
+            </p>
+          </div>
+          <button onClick={onClose} aria-label="Close map"
+            className="ml-auto flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="relative h-[320px] bg-slate-100 sm:h-[420px]">
+          {osmSrc ? (
+            <iframe title={`Live location of shipment ${shipmentId(shipment)}`} src={osmSrc}
+              className="h-full w-full border-0" loading="lazy" />
+          ) : (
+            <RouteMapDemo from={shipmentFrom(shipment)} to={shipmentTo(shipment)} />
+          )}
+          <span className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold shadow-sm ring-1 ${
+            osmSrc ? 'bg-emerald-50 text-emerald-700 ring-emerald-100' : 'bg-amber-50 text-amber-700 ring-amber-100'
+          }`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${osmSrc ? 'pp-live-dot bg-emerald-500' : 'bg-amber-500'}`} />
+            {osmSrc ? 'Live location' : 'Demo route · GPS not available yet'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DispatchedPanel({ list, onMap }) {
+  const shown = list.slice(0, 6);
+  return (
+    <section>
+      <SectionTitle icon={Truck} title="Dispatched · on the road" hint={`${list.length} shipment${list.length === 1 ? '' : 's'}`} live />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {shown.map((s) => (
+          <div key={shipmentId(s)}
+            className="group flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
+              <Truck size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-mono text-xs font-semibold text-slate-800">{shipmentId(s)}</p>
+              <p className="mt-0.5 truncate text-xs text-slate-500">
+                {shipmentFrom(s)} <span className="text-slate-300">→</span> {shipmentTo(s)}
+              </p>
+            </div>
+            <button onClick={() => onMap(s)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/20 transition hover:from-indigo-700 hover:to-blue-700">
+              <MapPin size={12} /> Map
+            </button>
+          </div>
+        ))}
+      </div>
+      {list.length > shown.length && (
+        <p className="mt-2 px-1 text-xs text-slate-400">
+          Showing {shown.length} of {list.length} · pick the “Dispatched” filter below to see them all
+        </p>
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -672,6 +847,7 @@ export default function Dashboard() {
   const [loading,   setLoading]   = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [mapShipment, setMapShipment] = useState(null);
 
   const searchRef = useRef(null);
 
@@ -713,6 +889,11 @@ export default function Dashboard() {
     });
     return c;
   }, [shipments]);
+
+  const dispatched = useMemo(
+    () => (Array.isArray(shipments) ? shipments : []).filter((s) => String(s?.status ?? '').toUpperCase() === 'DISPATCHED'),
+    [shipments]
+  );
 
   const setStatusFilter = (status) => setFilter((p) => ({ ...p, status }));
 
@@ -844,6 +1025,12 @@ export default function Dashboard() {
                 <SummaryCards />
               </Reveal>
 
+              {dispatched.length > 0 && (
+                <Reveal delay={130}>
+                  <DispatchedPanel list={dispatched} onMap={setMapShipment} />
+                </Reveal>
+              )}
+
               <Reveal delay={160}>
                 <section>
                   <SectionTitle icon={MapIcon} title="Live route map" hint="Shipments on the move" live />
@@ -875,6 +1062,11 @@ export default function Dashboard() {
               <Reveal>
                 <SummaryCards />
               </Reveal>
+              {dispatched.length > 0 && (
+                <Reveal delay={60}>
+                  <DispatchedPanel list={dispatched} onMap={setMapShipment} />
+                </Reveal>
+              )}
               <Reveal delay={90}>
                 <section className="space-y-3">
                   <SectionTitle icon={Truck} title="Shipments" hint={`${counts.ALL} total`} />
@@ -947,6 +1139,7 @@ export default function Dashboard() {
 
       <ShipmentDrawer />
       {showCreate && <CreateShipmentModal onClose={() => setShowCreate(false)} />}
+      {mapShipment && <MapModal shipment={mapShipment} onClose={() => setMapShipment(null)} />}
     </div>
   );
 }
