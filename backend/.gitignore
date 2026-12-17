@@ -19,6 +19,9 @@ dist/
 build/
 coverage/
 
+# Vercel
+.vercel
+
 # OS & editor files
 .DS_Store
 Thumbs.db

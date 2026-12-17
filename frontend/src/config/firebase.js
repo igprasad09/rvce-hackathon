@@ -1,6 +1,7 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAnalytics } from 'firebase/analytics';
 import { getAuth } from 'firebase/auth';
+import { getDatabase } from 'firebase/database';
 import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
@@ -24,6 +25,7 @@ const app = hasConfig
 
 export const auth = app ? getAuth(app) : null;
 export const db = app ? getFirestore(app) : null;
+export const rtdb = app && firebaseConfig.databaseURL ? getDatabase(app) : null;
 export const analytics =
   app && typeof window !== 'undefined' && firebaseConfig.measurementId
     ? getAnalytics(app)

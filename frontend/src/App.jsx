@@ -8,9 +8,9 @@ import DeliveryPage from '@/pages/DeliveryPage';
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="flex h-screen bg-slate-50 overflow-hidden">
+      <div className="flex flex-col md:flex-row h-[100dvh] bg-slate-50 overflow-hidden">
         <Sidebar />
-        <main className="flex-1 flex flex-col overflow-hidden">
+        <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
           <Routes>
             <Route path="/"         element={<Dashboard />} />
             <Route path="/picker"   element={<PickerPage />} />

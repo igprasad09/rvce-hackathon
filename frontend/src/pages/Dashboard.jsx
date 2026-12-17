@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, RefreshCw, AlertTriangle, ScanLine, PackageCheck } from 'lucide-react';
+import { Search, Plus, RefreshCw, AlertTriangle, ScanLine, PackageCheck, QrCode } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import { SummaryCards } from '@/components/SummaryCards';
+import { ShipmentMap } from '@/components/ShipmentMap';
 import { ShipmentTable } from '@/components/ShipmentTable';
 import { ActivityFeed } from '@/components/ActivityFeed';
 import { ShipmentDrawer } from '@/components/ShipmentDrawer';
@@ -20,6 +21,7 @@ import {
   shipmentFilterAtom,
   activeSidebarTabAtom,
   activityFeedAtom,
+  qrScanConfigAtom,
 } from '@/atoms/app.atom';
 
 const STATUS_OPTIONS = [
@@ -35,6 +37,7 @@ export default function Dashboard() {
   const [filter, setFilter]       = useAtom(shipmentFilterAtom);
   const feed      = useAtomValue(activityFeedAtom);
   const activeTab = useAtomValue(activeSidebarTabAtom);
+  const setQRConfig = useSetAtom(qrScanConfigAtom);
 
   const [loading,   setLoading]   = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -57,12 +60,12 @@ export default function Dashboard() {
   };
 
   const FilterBar = () => (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
       {STATUS_OPTIONS.map((s) => (
         <button
           key={s}
           onClick={() => setFilter((p) => ({ ...p, status: s }))}
-          className={`text-xs px-3 py-1.5 rounded-full font-medium border transition-all ${
+          className={`text-xs px-3 py-1.5 rounded-full font-medium border transition-all shrink-0 whitespace-nowrap ${
             filter.status === s
               ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
               : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
@@ -74,55 +77,82 @@ export default function Dashboard() {
     </div>
   );
 
+  const openDashboardScanner = () => {
+    setQRConfig({
+      shipment: null,
+      role: 'verify',
+      label: 'Dashboard',
+      expectedStatus: null,
+      nextStatus: null,
+      onSuccess: () => {},
+    });
+  };
+
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
-      <header className="bg-white border-b border-slate-100 px-6 py-4 flex items-center gap-3 shrink-0 flex-wrap">
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">
-            {activeTab === 'overview'  && 'Shipment Overview'}
-            {activeTab === 'shipments' && 'All Shipments'}
-            {activeTab === 'activity'  && 'Activity Feed'}
-          </h1>
-          <p className="text-xs text-slate-400 mt-0.5">Path 04 · Dunder Mifflin Supply Chain</p>
+      <header className="bg-white border-b border-slate-100 px-4 py-3 md:px-6 md:py-4 flex flex-col lg:flex-row lg:items-center gap-3 shrink-0">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-base md:text-lg font-bold text-slate-900">
+              {activeTab === 'overview'  && 'Shipment Overview'}
+              {activeTab === 'shipments' && 'All Shipments'}
+              {activeTab === 'activity'  && 'Activity Feed'}
+            </h1>
+            <p className="text-xs text-slate-400 mt-0.5">Path 04 · Dunder Mifflin Supply Chain</p>
+          </div>
+          <div className="lg:hidden">
+            <ConnectionBadge />
+          </div>
         </div>
 
-        {/* Search */}
-        <div className="relative ml-auto w-56">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            value={filter.query}
-            onChange={(e) => setFilter((p) => ({ ...p, query: e.target.value }))}
-            placeholder="Search shipments…"
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 focus:bg-white transition"
-          />
+        {/* Controls */}
+        <div className="flex items-center gap-2 flex-wrap lg:ml-auto">
+          {/* Search */}
+          <div className="relative w-full sm:w-56">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              value={filter.query}
+              onChange={(e) => setFilter((p) => ({ ...p, query: e.target.value }))}
+              placeholder="Search shipments…"
+              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 focus:bg-white transition"
+            />
+          </div>
+
+          <div className="hidden lg:block">
+            <ConnectionBadge />
+          </div>
+
+          <Button onClick={openDashboardScanner} variant="outline" size="sm"
+            className="gap-1.5 shrink-0 text-blue-700 border-blue-200 hover:bg-blue-50">
+            <QrCode size={14} /> Scan QR
+          </Button>
+
+          <Button onClick={() => navigate('/picker')} variant="outline" size="sm"
+            className="hidden md:inline-flex gap-1.5 shrink-0 text-cyan-700 border-cyan-200 hover:bg-cyan-50">
+            <ScanLine size={14} /> Picker
+          </Button>
+
+          <Button onClick={() => navigate('/delivery')} variant="outline" size="sm"
+            className="hidden md:inline-flex gap-1.5 shrink-0 text-indigo-700 border-indigo-200 hover:bg-indigo-50">
+            <PackageCheck size={14} /> Delivery
+          </Button>
+
+          <Button onClick={() => setShowCreate(true)} size="sm"
+            className="bg-blue-600 hover:bg-blue-700 text-white border-0 gap-1.5 shrink-0 ml-auto sm:ml-0">
+            <Plus size={14} /> Add Shipment
+          </Button>
         </div>
-
-        <ConnectionBadge />
-
-        <Button onClick={() => navigate('/picker')} variant="outline"
-          className="gap-2 shrink-0 text-cyan-700 border-cyan-200 hover:bg-cyan-50">
-          <ScanLine size={14} /> Picker
-        </Button>
-
-        <Button onClick={() => navigate('/delivery')} variant="outline"
-          className="gap-2 shrink-0 text-indigo-700 border-indigo-200 hover:bg-indigo-50">
-          <PackageCheck size={14} /> Delivery
-        </Button>
-
-        <Button onClick={() => setShowCreate(true)}
-          className="bg-blue-600 hover:bg-blue-700 text-white border-0 gap-2 shrink-0">
-          <Plus size={14} /> Add Shipment
-        </Button>
       </header>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+      <div className="flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-6 space-y-4 md:space-y-6">
 
         {/* OVERVIEW */}
         {activeTab === 'overview' && (
           <>
             <SummaryCards />
+            <ShipmentMap />
             <FilterBar />
 
             {loadError && (

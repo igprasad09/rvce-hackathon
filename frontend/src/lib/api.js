@@ -4,7 +4,9 @@
  * - In prod / host mode: uses VITE_API_URL env var so mobile can reach the backend
  */
 
-const BASE = import.meta.env.VITE_API_URL || '/api/v1';
+import { syncShipmentToFirebase } from '@/lib/firebaseSync';
+
+const BASE = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/+$/, '');
 
 async function request(path, options = {}) {
   const res = await fetch(`${BASE}${path}`, {
@@ -26,7 +28,15 @@ async function request(path, options = {}) {
 export const api = {
   getShipments:   ()     => request('/shipments'),
   getShipment:    (id)   => request(`/shipments/${id}`),
-  createShipment: (body) => request('/shipments', { method: 'POST', body: JSON.stringify(body) }),
-  updateStatus:   (id, body) => request(`/shipments/${id}/status`, { method: 'PATCH', body: JSON.stringify(body) }),
+  createShipment: async (body) => {
+    const res = await request('/shipments', { method: 'POST', body: JSON.stringify(body) });
+    if (res.success && res.data) syncShipmentToFirebase(res.data);
+    return res;
+  },
+  updateStatus: async (id, body) => {
+    const res = await request(`/shipments/${id}/status`, { method: 'PATCH', body: JSON.stringify(body) });
+    if (res.success && res.data) syncShipmentToFirebase(res.data);
+    return res;
+  },
   health:         ()     => request('/health'),
 };

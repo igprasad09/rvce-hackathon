@@ -64,7 +64,7 @@ export function CreateShipmentModal({ onClose }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
       <div
-        className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md"
+        className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -87,7 +87,7 @@ export function CreateShipmentModal({ onClose }) {
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {field('shipmentId', 'Shipment ID', { placeholder: 'e.g. SHP-0042', className: 'uppercase' })}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {field('origin', 'Origin', { placeholder: 'e.g. Bangalore' })}
             {field('destination', 'Destination', { placeholder: 'e.g. Mumbai' })}
           </div>

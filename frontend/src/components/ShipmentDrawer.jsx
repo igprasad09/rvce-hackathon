@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import toast from 'react-hot-toast';
 import { X, MapPin, Package, Clock, QrCode } from 'lucide-react';
@@ -19,6 +19,13 @@ export function ShipmentDrawer() {
   const [newStatus, setNewStatus] = useState('');
   const [note, setNote] = useState('');
   const [showQR, setShowQR] = useState(false);
+
+  const selectedId = selected?.id ?? selected?._id;
+  useEffect(() => {
+    setNewStatus('');
+    setNote('');
+    setShowQR(false);
+  }, [selectedId]);
 
   if (!selected) return null;
 
@@ -54,7 +61,7 @@ export function ShipmentDrawer() {
       <div className="fixed right-0 top-0 h-full w-full max-w-md z-50 bg-white shadow-2xl flex flex-col">
 
         {/* Header */}
-        <div className="flex items-start justify-between p-6 border-b border-slate-100">
+        <div className="flex items-start justify-between p-4 sm:p-6 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="text-xs font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
@@ -84,7 +91,7 @@ export function ShipmentDrawer() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6">
 
           {/* QR Code section */}
           <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">

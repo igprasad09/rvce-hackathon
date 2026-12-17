@@ -7,7 +7,7 @@ import { notFound, errorHandler } from './middlewares/error.middleware.js';
 const app = express();
 
 const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim())
+  ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim().replace(/\/+$/, ''))
   : ['http://localhost:5173'];
 
 app.use(cors({

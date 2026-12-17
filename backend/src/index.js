@@ -1,14 +1,13 @@
 import 'dotenv/config';
 import app from './app.js';
-import prisma from './config/db.js';
+import { ensureDbConnected } from './config/db.js';
 import { appState } from './config/state.js';
 
 const PORT = process.env.PORT || 3000;
 
 const connectWithRetry = async () => {
   try {
-    await prisma.$connect();
-    appState.dbReady = true;
+    await ensureDbConnected();
     console.log('PostgreSQL connected via Prisma (Supabase)');
   } catch (err) {
     console.error('DB connection failed, retrying in 5s…', err.message);

@@ -1,11 +1,16 @@
 import { appState } from '../config/state.js';
+import { ensureDbConnected } from '../config/db.js';
 
-export const requireDB = (req, res, next) => {
+export const requireDB = async (req, res, next) => {
   if (!appState.dbReady) {
-    return res.status(503).json({
-      success: false,
-      message: 'Database connecting… please wait a moment and retry.',
-    });
+    try {
+      await ensureDbConnected();
+    } catch {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connecting… please wait a moment and retry.',
+      });
+    }
   }
   next();
 };

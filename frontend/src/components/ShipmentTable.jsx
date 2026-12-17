@@ -49,16 +49,59 @@ export function ShipmentTable() {
 
   return (
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+      <div className="px-4 py-3 md:px-5 md:py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap">
         <span className="text-xs text-slate-500 font-medium">
           {filtered.length} of {shipments.length} shipments
         </span>
         <span className="text-xs text-slate-400 flex items-center gap-1">
-          <QrCode size={11} /> Click row to open · QR icon to scan
+          <QrCode size={11} /> Tap row to open · QR icon to scan
         </span>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Mobile card list */}
+      <div className="md:hidden divide-y divide-slate-100">
+        {filtered.length === 0 ? (
+          <div className="text-center py-10 text-sm text-slate-400 px-4">
+            No shipments match your filter.
+          </div>
+        ) : (
+          filtered.map((s) => (
+            <div
+              key={s.id ?? s._id}
+              onClick={() => setSelected(s)}
+              className="p-4 active:bg-slate-50 cursor-pointer flex items-center gap-3"
+            >
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap mb-1">
+                  <span className="font-mono text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
+                    {s.shipmentId}
+                  </span>
+                  <StatusBadge status={s.status} />
+                  <span className="text-[11px] text-slate-400 ml-auto">{timeAgo(s.updatedAt)}</span>
+                </div>
+                <p className="text-sm font-medium text-slate-800 truncate">
+                  {s.paperType} · {s.quantity} reams
+                </p>
+                <p className="text-xs text-slate-500 truncate mt-0.5">
+                  {s.origin} → {s.destination}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setQRTarget(s); }}
+                title="Scan QR code"
+                aria-label={`Scan QR for ${s.shipmentId}`}
+                className="p-2.5 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 shrink-0 transition-colors"
+              >
+                <QrCode size={16} />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-100">

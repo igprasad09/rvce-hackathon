@@ -21,5 +21,21 @@ export const activeSidebarTabAtom = atom('overview');
  */
 export const qrScanConfigAtom = atom(null);
 
-// Keep old atom name as alias so existing imports don't break
-export const qrScanShipmentAtom = atom(null);
+// Derived alias so existing setQRTarget(shipment) calls open QRScannerModal in verify mode
+export const qrScanShipmentAtom = atom(
+  (get) => get(qrScanConfigAtom)?.shipment ?? null,
+  (_get, set, shipment) => {
+    if (!shipment) {
+      set(qrScanConfigAtom, null);
+      return;
+    }
+    set(qrScanConfigAtom, {
+      shipment,
+      role: 'verify',
+      label: 'Verify Shipment',
+      expectedStatus: null,
+      nextStatus: null,
+      onSuccess: () => {},
+    });
+  }
+);

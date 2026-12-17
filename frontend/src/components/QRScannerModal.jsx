@@ -14,26 +14,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Html5Qrcode } from 'html5-qrcode';
-import { X, Camera, CheckCircle2, XCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { X, Camera, CheckCircle2, XCircle, AlertTriangle, Loader2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { qrScanConfigAtom, shipmentsAtom, activityFeedAtom } from '@/atoms/app.atom';
+import { qrScanConfigAtom, shipmentsAtom, activityFeedAtom, selectedShipmentAtom } from '@/atoms/app.atom';
 import { api } from '@/lib/api';
 
 const SCANNER_ELEM_ID = 'qr-role-scanner';
 
 export function QRScannerModal() {
   const [config, setConfig] = useAtom(qrScanConfigAtom);
-  const shipments   = useAtomValue(shipmentsAtom);
+  const shipments    = useAtomValue(shipmentsAtom);
   const setShipments = useSetAtom(shipmentsAtom);
-  const setFeed     = useSetAtom(activityFeedAtom);
+  const setFeed      = useSetAtom(activityFeedAtom);
+  const setSelected  = useSetAtom(selectedShipmentAtom);
 
-  const [result, setResult]   = useState(null);  // { ok, text }
-  const [camErr, setCamErr]   = useState(null);
-  const [busy,   setBusy]     = useState(false);
+  const [result,   setResult]   = useState(null);  // { ok, text }
+  const [camErr,   setCamErr]   = useState(null);
+  const [busy,     setBusy]     = useState(false);
+  const [manualId, setManualId] = useState('');
 
-  const scannerRef  = useRef(null);
-  const startedRef  = useRef(false);
-  const lastScan    = useRef(0);          // debounce: ignore same code within 2 s
+  const scannerRef   = useRef(null);
+  const startedRef   = useRef(false);
+  const fileInputRef = useRef(null);
+  const lastScan     = useRef(0);          // debounce: ignore same code within 2 s
 
   // ── open / close camera ───────────────────────────────────────────────────
   useEffect(() => {
@@ -41,6 +44,7 @@ export function QRScannerModal() {
     setResult(null);
     setCamErr(null);
     setBusy(false);
+    setManualId('');
 
     const scanner = new Html5Qrcode(SCANNER_ELEM_ID);
     scannerRef.current = scanner;
@@ -100,11 +104,25 @@ export function QRScannerModal() {
 
     const { expectedStatus, nextStatus, role } = config;
 
+    if (config.shipment && scannedId !== config.shipment.shipmentId) {
+      showError(`Mismatch: scanned ${scannedId}, expected ${config.shipment.shipmentId}`);
+      return;
+    }
+
     if (expectedStatus && shipment.status !== expectedStatus) {
       const msg = role === 'delivery'
         ? `This shipment is not ready for dispatch. Current status: ${shipment.status}`
         : `Shipment ${scannedId} is not in "${expectedStatus}" status (current: ${shipment.status})`;
       showError(msg);
+      return;
+    }
+
+    // Verify-only mode (from Dashboard): verify QR without mutating status
+    if (!nextStatus) {
+      stopCamera();
+      setBusy(false);
+      setResult({ ok: true, text: `${scannedId} verified (${shipment.status}) ✓`, shipment });
+      config.onSuccess?.(shipment);
       return;
     }
 
@@ -135,6 +153,7 @@ export function QRScannerModal() {
         timestamp: new Date().toISOString(),
       }, ...prev].slice(0, 50));
 
+      setBusy(false);
       setResult({ ok: true, text: `${scannedId} marked as ${nextStatus} ✓`, shipment: updatedShipment });
 
       // Call caller's onSuccess callback
@@ -150,7 +169,7 @@ export function QRScannerModal() {
             scannerRef.current.start(cams[0].id, { fps: 10, qrbox: { width: 240, height: 240 } }, handleScan, () => {})
               .then(() => { startedRef.current = true; }).catch(() => {});
           }
-        });
+        }).catch(() => {});
       }
     }
   };
@@ -162,10 +181,33 @@ export function QRScannerModal() {
   };
 
   const handleClose = () => {
+    const verifiedShipment = result?.ok && !config?.nextStatus ? result.shipment : null;
     stopCamera();
     setConfig(null);
     setResult(null);
     setCamErr(null);
+    setManualId('');
+    if (verifiedShipment) {
+      setSelected(verifiedShipment);
+    }
+  };
+
+  const handleFileScan = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !scannerRef.current) return;
+    try {
+      const decoded = await scannerRef.current.scanFile(file, false);
+      await handleScan(decoded);
+    } catch {
+      showError('Could not read a QR code from that image. Please try again.');
+    }
+  };
+
+  const handleManualSubmit = async (e) => {
+    e.preventDefault();
+    if (!manualId.trim()) return;
+    await handleScan(manualId);
   };
 
   if (!config) return null;
@@ -219,11 +261,56 @@ export function QRScannerModal() {
             </div>
           )}
 
-          {/* Camera error */}
-          {camErr && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center gap-3">
-              <AlertTriangle size={32} className="text-amber-400" />
-              <p className="text-sm text-white/90">{camErr}</p>
+          {/* Success overlay */}
+          {result?.ok && !busy && (
+            <div className="absolute inset-0 bg-emerald-950/90 flex flex-col items-center justify-center p-6 text-center gap-2">
+              <CheckCircle2 size={40} className="text-emerald-400" />
+              <p className="text-sm font-semibold text-white">{result.text}</p>
+              {result.shipment && (
+                <p className="text-xs text-emerald-200">
+                  {result.shipment.origin} → {result.shipment.destination} · {result.shipment.paperType}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Camera error + HTTP/mobile fallback */}
+          {camErr && !result?.ok && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center gap-3 bg-slate-900/95">
+              <AlertTriangle size={28} className="text-amber-400" />
+              <p className="text-xs text-white/90 leading-relaxed">{camErr}</p>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={handleFileScan}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="gap-1.5"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload size={14} />
+                Take Photo / Upload QR
+              </Button>
+
+              <form onSubmit={handleManualSubmit} className="flex w-full gap-1.5 pt-1">
+                <input
+                  type="text"
+                  value={manualId}
+                  onChange={(e) => setManualId(e.target.value)}
+                  placeholder="Or enter Shipment ID"
+                  className="flex-1 rounded-md bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-cyan-400"
+                />
+                <Button type="submit" size="sm" disabled={!manualId.trim() || busy}>
+                  Go
+                </Button>
+              </form>
             </div>
           )}
         </div>
@@ -243,7 +330,11 @@ export function QRScannerModal() {
         {/* Footer */}
         <div className="px-5 py-4 border-t border-slate-100">
           <Button variant="outline" className="w-full" onClick={handleClose}>
-            {result?.ok ? 'Done' : 'Close Scanner'}
+            {result?.ok
+              ? !config.nextStatus
+                ? 'View & Update Status'
+                : 'Done'
+              : 'Close Scanner'}
           </Button>
         </div>
       </div>
