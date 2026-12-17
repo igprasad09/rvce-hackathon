@@ -7,31 +7,20 @@ import { notFound, errorHandler } from './middlewares/error.middleware.js';
 const app = express();
 
 const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim())
+  ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim())
   : ['http://localhost:5173'];
 
-// Core middleware
-app.use(
-  cors({
-    origin: allowedOrigins,
-    credentials: true,
-  })
-);
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: '16kb' }));
 app.use(express.urlencoded({ extended: true, limit: '16kb' }));
 app.use(cookieParser());
 
-// Root & API routes
 app.get('/', (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'Backend API is running',
-  });
+  res.status(200).json({ success: true, message: 'PaperTrack API is running' });
 });
 
 app.use('/api/v1', apiRoutes);
 
-// Error handling
 app.use(notFound);
 app.use(errorHandler);
 

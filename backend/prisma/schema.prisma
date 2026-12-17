@@ -1,0 +1,44 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Shipment {
+  id          String          @id @default(cuid())
+  shipmentId  String          @unique
+  origin      String
+  destination String
+  paperType   String
+  quantity    Int
+  status      ShipmentStatus  @default(CREATED)
+  statusHistory StatusEvent[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@map("shipments")
+}
+
+model StatusEvent {
+  id         String         @id @default(cuid())
+  status     ShipmentStatus
+  note       String         @default("")
+  timestamp  DateTime       @default(now())
+  shipment   Shipment       @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  shipmentId String
+
+  @@map("status_events")
+}
+
+enum ShipmentStatus {
+  CREATED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  DELAYED
+  LOST
+}

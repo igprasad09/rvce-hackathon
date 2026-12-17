@@ -1,11 +1,10 @@
 import { Router } from 'express';
 import healthRoutes from './health.routes.js';
+import shipmentRoutes from './shipment.routes.js';
 
 const router = Router();
 
 router.use('/health', healthRoutes);
-
-// Add future project routes here, e.g.:
-// router.use('/users', userRoutes);
+router.use('/shipments', shipmentRoutes);
 
 export default router;
