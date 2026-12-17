@@ -17,6 +17,8 @@ import {
   CheckCheck,
   MapPin,
   X,
+  Download,
+  ChevronDown,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -831,6 +833,186 @@ function DispatchedPanel({ list, onMap }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* QR labels: select shipments -> download one PDF of their QR codes   */
+/* (needs:  npm i qrcode jspdf)                                        */
+/* ------------------------------------------------------------------ */
+
+// What gets encoded in each QR. Uses the shipment's own QR field if it has one,
+// otherwise its ID. Change this one function if your scanner expects another format.
+const qrPayload = (s) => {
+  const own = pick(s, ['qrCode', 'qrData', 'qrValue']);
+  return typeof own === 'string' && own ? own : shipmentId(s);
+};
+
+// A4, 2 columns x 3 rows = 6 labels per page
+async function buildQrPdf(list) {
+  const [qrMod, pdfMod] = await Promise.all([import('qrcode'), import('jspdf')]);
+  const QRCode = qrMod.default ?? qrMod;
+  const JsPDF = pdfMod.jsPDF ?? pdfMod.default;
+
+  const images = await Promise.all(
+    list.map((s) => QRCode.toDataURL(qrPayload(s), { margin: 1, width: 480, errorCorrectionLevel: 'M' }))
+  );
+
+  const doc = new JsPDF({ unit: 'mm', format: 'a4' });
+  const W = 92, H = 90, GX = 6, GY = 5, M = 10, QR = 60;
+
+  list.forEach((s, i) => {
+    const slot = i % 6;
+    if (i > 0 && slot === 0) doc.addPage();
+    const x = M + (slot % 2) * (W + GX);
+    const y = M + Math.floor(slot / 2) * (H + GY);
+    const cx = x + W / 2;
+    const id = shipmentId(s);
+
+    doc.setDrawColor(148, 163, 184);
+    doc.setLineWidth(0.3);
+    doc.setLineDashPattern([1.5, 1.5], 0);
+    doc.roundedRect(x, y, W, H, 3, 3);
+    doc.setLineDashPattern([], 0);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text('PAPERTRACK  ·  DUNDER MIFFLIN', cx, y + 6, { align: 'center' });
+
+    doc.addImage(images[i], 'PNG', cx - QR / 2, y + 9, QR, QR);
+
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(id.length > 18 ? 10 : 13);
+    doc.setTextColor(15, 23, 42);
+    doc.text(id, cx, y + 9 + QR + 8, { align: 'center' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`${clip(shipmentFrom(s), 22)}  >  ${clip(shipmentTo(s), 22)}`, cx, y + H - 4, { align: 'center' });
+  });
+
+  return doc;
+}
+
+async function downloadQrPdf(list) {
+  const doc = await buildQrPdf(list);
+  doc.save(`PaperTrack-QR-Labels-${list.length}.pdf`);
+}
+
+function QrDownloadPanel({ visible, all, selected, setSelected, defaultOpen }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [busy, setBusy] = useState(false);
+
+  const visibleIds = visible.map(shipmentId);
+  const visibleSel = visibleIds.filter((id) => selected.has(id)).length;
+  const allVisible = visibleIds.length > 0 && visibleSel === visibleIds.length;
+  const totalSel = all.filter((s) => selected.has(shipmentId(s))).length;
+
+  const toggle = (id) =>
+    setSelected((prev) => {
+      const n = new Set(prev);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+
+  const toggleAll = () =>
+    setSelected((prev) => {
+      const n = new Set(prev);
+      visibleIds.forEach((id) => (allVisible ? n.delete(id) : n.add(id)));
+      return n;
+    });
+
+  const handleDownload = async () => {
+    const chosen = all.filter((s) => selected.has(shipmentId(s)));
+    if (!chosen.length) return;
+    setBusy(true);
+    const t = toast.loading(`Creating PDF for ${chosen.length} QR code${chosen.length === 1 ? '' : 's'}…`);
+    try {
+      await downloadQrPdf(chosen);
+      toast.success('QR PDF downloaded', { id: t });
+    } catch (err) {
+      console.error(err);
+      toast.error('Could not create the PDF (is "qrcode" and "jspdf" installed?)', { id: t });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2.5 text-left">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/20">
+            <QrCode size={15} />
+          </span>
+          <span>
+            <span className="block text-sm font-semibold text-slate-800">QR labels</span>
+            <span className="block text-[11px] text-slate-400">Select shipments, then download their QR codes as one PDF</span>
+          </span>
+          <ChevronDown size={16} className={`text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+
+        <div className="ml-auto flex items-center gap-2">
+          {totalSel > 0 && (
+            <button onClick={() => setSelected(new Set())} className="text-xs font-medium text-slate-400 hover:text-slate-600">
+              Clear
+            </button>
+          )}
+          <button
+            onClick={handleDownload}
+            disabled={totalSel === 0 || busy}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
+          >
+            {busy ? <RefreshCw size={13} className="animate-spin" /> : <Download size={13} />}
+            Download PDF{totalSel > 0 ? ` (${totalSel})` : ''}
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <div className="border-t border-slate-100">
+          <label className="flex cursor-pointer items-center gap-3 bg-slate-50/70 px-4 py-2.5 text-xs font-semibold text-slate-600">
+            <input
+              type="checkbox"
+              className="h-4 w-4 cursor-pointer accent-indigo-600"
+              checked={allVisible}
+              ref={(el) => { if (el) el.indeterminate = visibleSel > 0 && !allVisible; }}
+              onChange={toggleAll}
+            />
+            Select all ({visibleIds.length})
+            <span className="ml-auto font-medium text-slate-400">{totalSel} selected</span>
+          </label>
+
+          <div className="max-h-80 divide-y divide-slate-50 overflow-y-auto">
+            {visible.length === 0 && (
+              <p className="px-4 py-8 text-center text-xs text-slate-400">No shipments match the current filter.</p>
+            )}
+            {visible.map((s) => {
+              const id = shipmentId(s);
+              const on = selected.has(id);
+              return (
+                <label key={id}
+                  className={`flex cursor-pointer items-center gap-3 px-4 py-2.5 transition ${on ? 'bg-indigo-50/60' : 'hover:bg-slate-50'}`}>
+                  <input type="checkbox" className="h-4 w-4 cursor-pointer accent-indigo-600" checked={on} onChange={() => toggle(id)} />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+                    <QrCode size={14} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-mono text-xs font-semibold text-slate-800">{id}</span>
+                    <span className="block truncate text-[11px] text-slate-400">
+                      {shipmentFrom(s)} <span className="text-slate-300">→</span> {shipmentTo(s)}
+                    </span>
+                  </span>
+                  {s.status && <StatusBadge status={s.status} />}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -848,6 +1030,7 @@ export default function Dashboard() {
   const [loadError, setLoadError] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [mapShipment, setMapShipment] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
 
   const searchRef = useRef(null);
 
@@ -889,6 +1072,28 @@ export default function Dashboard() {
     });
     return c;
   }, [shipments]);
+
+  // Shipments matching the current status / search filter (used by the QR labels list)
+  const visibleShipments = useMemo(() => {
+    const list = Array.isArray(shipments) ? shipments : [];
+    const q = String(filter?.query ?? '').trim().toLowerCase();
+    return list.filter((s) => {
+      if (filter?.status && filter.status !== 'ALL' && String(s?.status ?? '').toUpperCase() !== filter.status) return false;
+      if (!q) return true;
+      return `${shipmentId(s)} ${shipmentFrom(s)} ${shipmentTo(s)} ${s?.status ?? ''}`.toLowerCase().includes(q);
+    });
+  }, [shipments, filter]);
+
+  const renderQrPanel = (defaultOpen) =>
+    !loading && !loadError && counts.ALL > 0 ? (
+      <QrDownloadPanel
+        visible={visibleShipments}
+        all={Array.isArray(shipments) ? shipments : []}
+        selected={selectedIds}
+        setSelected={setSelectedIds}
+        defaultOpen={defaultOpen}
+      />
+    ) : null;
 
   const dispatched = useMemo(
     () => (Array.isArray(shipments) ? shipments : []).filter((s) => String(s?.status ?? '').toUpperCase() === 'DISPATCHED'),
@@ -1045,6 +1250,7 @@ export default function Dashboard() {
                   {errorCard}
                   {loading && !loadError && <TableSkeleton rows={5} />}
                   {!loading && !loadError && <ShipmentTable />}
+                  {renderQrPanel(false)}
                 </section>
               </Reveal>
 
@@ -1072,6 +1278,7 @@ export default function Dashboard() {
                   <SectionTitle icon={Truck} title="Shipments" hint={`${counts.ALL} total`} />
                   <FilterBar value={filter.status} onChange={setStatusFilter} counts={counts} />
                   {loading ? <TableSkeleton rows={6} /> : <ShipmentTable />}
+                  {renderQrPanel(true)}
                 </section>
               </Reveal>
             </>
