@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAtom } from 'jotai';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Package, LayoutDashboard, Activity, Settings, Truck, ScanLine, PackageCheck, Menu, X } from 'lucide-react';
+import { Package, LayoutDashboard, Activity, Settings, Truck, ScanLine, PackageCheck, Menu, X, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { activeSidebarTabAtom } from '@/atoms/app.atom';
 
@@ -14,6 +14,10 @@ const MAIN_NAV = [
 const ROLE_NAV = [
   { id: 'picker',   label: 'Picker',    icon: ScanLine,     path: '/picker',   color: 'text-cyan-400',   activeBg: 'bg-cyan-600' },
   { id: 'delivery', label: 'Delivery',  icon: PackageCheck, path: '/delivery', color: 'text-indigo-400', activeBg: 'bg-indigo-600' },
+];
+
+const CP2_NAV = [
+  { id: 'predictor', label: 'Predictor', icon: TrendingUp, path: '/predictor', color: 'text-amber-400', activeBg: 'bg-amber-600' },
 ];
 
 export function Sidebar() {
@@ -81,6 +85,28 @@ export function Sidebar() {
         </div>
 
         <div className="pt-4">
+          <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest px-3 mb-2">Checkpoint 2</p>
+          {CP2_NAV.map((item) => {
+            const active = isRoleActive(item.path);
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleRole(item.path)}
+                className={cn(
+                  'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
+                  active
+                    ? `${item.activeBg} text-white shadow-lg`
+                    : `${item.color} hover:text-white hover:bg-slate-800`
+                )}
+              >
+                <item.icon size={16} />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="pt-4">
           <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest px-3 mb-2">System</p>
           <button
             onClick={() => setMobileOpen(false)}
@@ -128,36 +154,46 @@ export function Sidebar() {
       </div>
 
       {/* Mobile quick navigation strip */}
-      <div className="md:hidden bg-slate-900/95 text-white px-2 py-1.5 grid grid-cols-3 gap-1.5 shrink-0 border-b border-slate-800">
+      <div className="md:hidden bg-slate-900/95 text-white px-2 py-1.5 grid grid-cols-4 gap-1 shrink-0 border-b border-slate-800">
         <button
           onClick={() => handleMain(MAIN_NAV[0])}
           className={cn(
-            'flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium transition',
+            'flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium transition',
             location.pathname === '/' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
           )}
         >
-          <LayoutDashboard size={13} />
-          Dashboard
+          <LayoutDashboard size={12} />
+          Home
         </button>
         <button
           onClick={() => handleRole('/picker')}
           className={cn(
-            'flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium transition',
+            'flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium transition',
             isRoleActive('/picker') ? 'bg-cyan-600 text-white' : 'text-cyan-300 hover:bg-slate-800'
           )}
         >
-          <ScanLine size={13} />
+          <ScanLine size={12} />
           Picker
         </button>
         <button
           onClick={() => handleRole('/delivery')}
           className={cn(
-            'flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium transition',
+            'flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium transition',
             isRoleActive('/delivery') ? 'bg-indigo-600 text-white' : 'text-indigo-300 hover:bg-slate-800'
           )}
         >
-          <PackageCheck size={13} />
+          <PackageCheck size={12} />
           Delivery
+        </button>
+        <button
+          onClick={() => handleRole('/predictor')}
+          className={cn(
+            'flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium transition',
+            isRoleActive('/predictor') ? 'bg-amber-600 text-white' : 'text-amber-300 hover:bg-slate-800'
+          )}
+        >
+          <TrendingUp size={12} />
+          Predict
         </button>
       </div>
 

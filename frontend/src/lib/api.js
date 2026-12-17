@@ -39,4 +39,10 @@ export const api = {
     return res;
   },
   health:         ()     => request('/health'),
+  getInventoryPredictions: () => request('/inventory/predictions'),
+  createRestockOrder: async (body) => {
+    const res = await request('/inventory/restock', { method: 'POST', body: JSON.stringify(body) });
+    if (res.success && res.data) syncShipmentToFirebase(res.data);
+    return res;
+  },
 };
